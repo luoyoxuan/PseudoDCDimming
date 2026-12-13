@@ -108,7 +108,13 @@ public class XposedInit extends XposedModule {
         for (Method method : setBacklightMethods) {
             hookSetBacklightMethod(method);
         }
-        hookServiceDiscovery(classLoader);
+        try {
+            hookServiceDiscovery(classLoader);
+        } catch (Throwable t) {
+            // The binder discovery hook is optional; dimming still works if the class is
+            // renamed or restructured by the vendor.
+            log(Log.WARN, TAG, "service discovery hook unavailable; settings UI may not connect", t);
+        }
 
         log(Log.INFO, TAG, "initialized: " + setBacklightMethods.size()
                 + " setBacklight overload(s) hooked, refresh target=" + refreshMethod);

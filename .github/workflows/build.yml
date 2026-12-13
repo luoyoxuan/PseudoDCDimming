@@ -61,3 +61,19 @@ jobs:
           name: PseudoDCDimming-HyperOS4-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish latest release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Pseudo DC Dimming (HyperOS 4 / API 102) latest
+          body: |
+            Automated build for HyperOS 4 (Android 17) and libxposed API 102.
+            Commit: ${{ github.sha }}
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
