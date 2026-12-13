@@ -28,8 +28,19 @@ jobs:
         with:
           gradle-version: 8.14.3
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Prepare Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools" || true
+          else
+            echo "sdkmanager not found; relying on the preinstalled Android SDK"
+          fi
+          echo "sdk.dir=$SDK_ROOT" > local.properties
 
       - name: Build release
         run: gradle :app:assembleRelease --no-daemon --stacktrace
