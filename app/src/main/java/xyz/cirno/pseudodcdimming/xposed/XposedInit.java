@@ -319,8 +319,11 @@ public class XposedInit extends XposedModule {
                 if (isInternal != null) {
                     internalBacklightAdapters.put(adapter, isInternal);
                     if (isInternal) {
-                        overrideService.backlightAdapter = new BacklightAdapterProxy(
-                                adapter, pickRefreshMethod(collectSetBacklightMethods(adapter.getClass())));
+                        final List<Method> adapterMethods = collectSetBacklightMethods(adapter.getClass());
+                        if (!adapterMethods.isEmpty()) {
+                            overrideService.backlightAdapter = new BacklightAdapterProxy(
+                                    adapter, pickRefreshMethod(adapterMethods));
+                        }
                     }
                 }
             }

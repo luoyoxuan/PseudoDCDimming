@@ -124,7 +124,7 @@ public class BacklightOverrideService {
                     displayTransformManagerClass.getDeclaredField("LEVEL_COLOR_MATRIX_INVERT_COLOR");
             invertColorLayerField.setAccessible(true);
             return invertColorLayerField.getInt(null);
-        } catch (ReflectiveOperationException e) {
+        } catch (Throwable e) {
             return 299;
         }
     }
