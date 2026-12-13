@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+    id 'dev.rikka.tools.refine' version '4.3.0'
+}
+
+android {
+    namespace 'xyz.cirno.pseudodcdimming'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "xyz.cirno.pseudodcdimming"
+        minSdk 31
+        targetSdk 36
+        versionCode 8
+        versionName "1.4"
+    }
+
+    applicationVariants.all { variant ->
+        variant.resValue "string", "app_version_name", variant.versionName
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Debug-key signing keeps the GitHub Actions artifact directly installable.
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    buildFeatures {
+        aidl true
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'net.jcip:jcip-annotations:1.0'
+    compileOnly('androidx.annotation:annotation-jvm:1.9.1')
+    compileOnly project(path: ':hidden-api')
+    // Modern Xposed module API (LSPosed / libxposed). API 102 forbids legacy XposedBridge.
+    compileOnly 'io.github.libxposed:api:102.0.0'
+}
