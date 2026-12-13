@@ -455,7 +455,7 @@ public class XposedInit extends XposedModule {
             if (fromField) return true;
         }
         // DisplayDeviceInfo.type == Display.TYPE_INTERNAL (1)
-        final Object info = invokeNoArg(device, "getDisplayDeviceInfo");
+        Object info = invokeNoArg(device, "getDisplayDeviceInfo");
         if (info == null) {
             info = readField(device, "mInfo");
         }

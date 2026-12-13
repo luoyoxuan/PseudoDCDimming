@@ -3,6 +3,8 @@ package xyz.cirno.pseudodcdimming.xposed;
 import android.os.Build;
 import android.os.IBinder;
 import android.view.SurfaceControl$StaticDisplayInfo;
+import android.view.SurfaceControlHidden34;
+import android.view.SurfaceControlHiddenUpto33;
 
 /**
  * Resolves a display token to its {@code SurfaceControl.StaticDisplayInfo}.
