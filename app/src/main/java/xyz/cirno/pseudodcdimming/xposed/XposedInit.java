@@ -48,6 +48,14 @@ public class XposedInit extends XposedModule {
     private static final String TAG = "PseudoDcBacklight.Xposed";
     private static final String MI_OS_VERSION_PROP = "ro.mi.os.version.name";
 
+    /**
+     * Guards against vendor overloads that delegate to each other (e.g. a HyperOS
+     * {@code setBacklight(..., boolean)} that internally calls the AOSP
+     * {@code setBacklight(float,float,float,float)}). Without this, both hooks would run and
+     * the gain would be applied twice / cancelled out.
+     */
+    private static final ThreadLocal<Boolean> IN_SET_BACKLIGHT = new ThreadLocal<>();
+
     /** BacklightAdapter instance -> whether it belongs to the internal panel. */
     private final Map<Object, Boolean> internalBacklightAdapters =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -311,6 +319,11 @@ public class XposedInit extends XposedModule {
     private final class SetBacklightHooker implements XposedInterface.Hooker {
         @Override
         public Object intercept(XposedInterface.Chain chain) throws Throwable {
+            // Vendor overload delegation: only the outermost call does the work.
+            if (Boolean.TRUE.equals(IN_SET_BACKLIGHT.get())) {
+                return chain.proceed();
+            }
+
             final Object adapter = chain.getThisObject();
             Boolean isInternal = internalBacklightAdapters.get(adapter);
             if (isInternal == null) {
@@ -331,46 +344,51 @@ public class XposedInit extends XposedModule {
                 return chain.proceed();
             }
 
-            final float requestSdrBacklight = (Float) chain.getArg(0);
-            final float requestSdrNits = (Float) chain.getArg(1);
-            final float requestBacklight = (Float) chain.getArg(2);
-            final float requestNits = (Float) chain.getArg(3);
-            final BacklightRequest request =
-                    new BacklightRequest(requestSdrBacklight, requestSdrNits, requestBacklight, requestNits);
-
-            final BacklightOverrideState previous = overrideService.getLastBacklightOverrideState();
-            final BacklightOverrideState overrideState = overrideService.getOverrideBacklightAndGain(request);
-            final BacklightRequest override = overrideState.overrideRequest;
-
-            final Object[] args = chain.getArgs().toArray();
-            args[0] = override.sdrBacklightLevel;
-            args[1] = override.sdrBacklightNits;
-            args[2] = override.backlightLevel;
-            args[3] = override.backlightNits;
-            // Vendor parameters beyond the first four (e.g. HyperOS' galleryHdrBoost) are
-            // intentionally passed through unchanged.
-
-            log(Log.DEBUG, TAG, String.format(Locale.ROOT,
-                    "setBacklight(%f->%f, %f->%f, %f->%f, %f->%f)",
-                    requestSdrBacklight, override.sdrBacklightLevel,
-                    requestSdrNits, override.sdrBacklightNits,
-                    requestBacklight, override.backlightLevel,
-                    requestNits, override.backlightNits));
-
-            final boolean gainAfterBrightness =
-                    override.backlightLevel <= previous.overrideRequest.backlightLevel;
-            if (!gainAfterBrightness) {
-                // Hardware brightness goes up: darken first, then brighten the panel.
-                overrideService.setTransformGain(overrideState.gain);
-            }
+            IN_SET_BACKLIGHT.set(Boolean.TRUE);
             try {
-                return chain.proceed(args);
-            } finally {
-                if (gainAfterBrightness) {
-                    // Hardware brightness goes down: dim first, then raise the gain.
+                final float requestSdrBacklight = (Float) chain.getArg(0);
+                final float requestSdrNits = (Float) chain.getArg(1);
+                final float requestBacklight = (Float) chain.getArg(2);
+                final float requestNits = (Float) chain.getArg(3);
+                final BacklightRequest request =
+                        new BacklightRequest(requestSdrBacklight, requestSdrNits, requestBacklight, requestNits);
+
+                final BacklightOverrideState previous = overrideService.getLastBacklightOverrideState();
+                final BacklightOverrideState overrideState = overrideService.getOverrideBacklightAndGain(request);
+                final BacklightRequest override = overrideState.overrideRequest;
+
+                final Object[] args = chain.getArgs().toArray();
+                args[0] = override.sdrBacklightLevel;
+                args[1] = override.sdrBacklightNits;
+                args[2] = override.backlightLevel;
+                args[3] = override.backlightNits;
+                // Vendor parameters beyond the first four (e.g. HyperOS' galleryHdrBoost) are
+                // intentionally passed through unchanged.
+
+                log(Log.DEBUG, TAG, String.format(Locale.ROOT,
+                        "setBacklight(%f->%f, %f->%f, %f->%f, %f->%f)",
+                        requestSdrBacklight, override.sdrBacklightLevel,
+                        requestSdrNits, override.sdrBacklightNits,
+                        requestBacklight, override.backlightLevel,
+                        requestNits, override.backlightNits));
+
+                final boolean gainAfterBrightness =
+                        override.backlightLevel <= previous.overrideRequest.backlightLevel;
+                if (!gainAfterBrightness) {
+                    // Hardware brightness goes up: darken first, then brighten the panel.
                     overrideService.setTransformGain(overrideState.gain);
                 }
-                overrideService.notifyAllListeners();
+                try {
+                    return chain.proceed(args);
+                } finally {
+                    if (gainAfterBrightness) {
+                        // Hardware brightness goes down: dim first, then raise the gain.
+                        overrideService.setTransformGain(overrideState.gain);
+                    }
+                    overrideService.notifyAllListeners();
+                }
+            } finally {
+                IN_SET_BACKLIGHT.remove();
             }
         }
     }
