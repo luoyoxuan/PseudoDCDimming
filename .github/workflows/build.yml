@@ -28,7 +28,18 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace > build.log 2>&1 || echo "BUILD_FAILED=1" >> $GITHUB_ENV
+          set +e
+          rc=1
+          for attempt in 1 2 3; do
+            echo "=== Gradle attempt $attempt ==="
+            ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace > build.log 2>&1
+            rc=$?
+            if [ $rc -eq 0 ]; then break; fi
+            echo "Attempt $attempt failed (exit $rc), retrying in 20s..."
+            tail -n 40 build.log
+            sleep 20
+          done
+          if [ $rc -ne 0 ]; then echo "BUILD_FAILED=1" >> $GITHUB_ENV; fi
 
       - name: Show build log
         if: always()
