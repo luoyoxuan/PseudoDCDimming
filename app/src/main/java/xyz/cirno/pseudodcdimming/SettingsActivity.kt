@@ -353,7 +353,7 @@ private fun MiuixApp(isDark: Boolean, state: MiuixSettingsActivity) {
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
-                                text = String.format(Locale.ROOT, "%.5f%%", state.minimumBrightness * 100f),
+                                text = formatPercent(state.minimumBrightness) + "%",
                                 modifier = Modifier.padding(top = 8.dp, start = 4.dp),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
@@ -446,6 +446,15 @@ private fun MiuixApp(isDark: Boolean, state: MiuixSettingsActivity) {
 }
 
 private fun formatPercent(level: Float): String {
-    val s = String.format(Locale.ROOT, "%.5f", level * 100f)
+    return formatAdaptive(level * 100f)
+}
+
+/**
+ * 自适应小数位数：最多保留 5 位，去掉末尾多余的零。
+ * 例如 7.98 -> "7.98"，7.98125 -> "7.98125"，0.5 -> "0.5"。
+ */
+private fun formatAdaptive(value: Float): String {
+    if (value == 0f) return "0"
+    val s = String.format(Locale.ROOT, "%.5f", value)
     return s.trimEnd('0').trimEnd('.')
 }
