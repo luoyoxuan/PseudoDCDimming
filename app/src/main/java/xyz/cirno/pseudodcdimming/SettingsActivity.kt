@@ -52,7 +52,7 @@ import java.util.Locale
  * 偏好通过 libxposed service 的远程偏好读写，system_server 侧读同一份，
  * 因此 enabled 不会再恒为 false。
  */
-class SettingsActivity : ComponentActivity() {
+class MiuixSettingsActivity : ComponentActivity() {
 
     private var service: IBacklightOverrideService? = null
     private var remotePrefs: android.content.SharedPreferences? = null
@@ -244,7 +244,7 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MiuixApp(isDark: Boolean, state: SettingsActivity) {
+private fun MiuixApp(isDark: Boolean, state: MiuixSettingsActivity) {
     val colors = if (isDark) darkColorScheme() else lightColorScheme()
     MiuixTheme(colors = colors) {
         val context = LocalContext.current
