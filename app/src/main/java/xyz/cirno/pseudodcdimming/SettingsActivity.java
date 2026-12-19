@@ -133,7 +133,7 @@ public class SettingsActivity extends Activity {
         // Android 12+ 跨窗口模糊（设备支持时生效；XML 里没有对应公开属性）
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             try {
-                window.setBackgroundBlurRadius(dp(80));
+                window.setBackgroundBlurRadius(dp(120));
             } catch (Throwable ignored) {
             }
         }
@@ -319,6 +319,7 @@ public class SettingsActivity extends Activity {
         c.setOrientation(LinearLayout.VERTICAL);
         c.setBackground(getDrawable(R.drawable.miui_card));
         c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        c.setElevation(dp(6));
         c.setLayoutParams(lp);
         return c;
     }

@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 卡片：半透明白，透出壁纸 -->
+    <!-- 卡片：半透明玻璃 -->
     <color name="miui_card_bg">#B3FFFFFF</color>
     <!-- 页面整体蒙层：让壁纸可见又能保证文字可读 -->
-    <color name="miui_scrim">#80FFFFFF</color>
+    <color name="miui_scrim">#59FFFFFF</color>
     <color name="miui_error_bg">#F2FDE7E9</color>
     <color name="miui_title_text">#FF1A1C1E</color>
     <color name="miui_title_shadow">#40FFFFFF</color>
     <color name="miui_summary_text">#FF5A5F66</color>
+
+    <!-- 液态玻璃：主体渐变 / 高光描边 / 顶部镜面亮线 -->
+    <color name="glass_start">#80FFFFFF</color>
+    <color name="glass_end">#2EFFFFFF</color>
+    <color name="glass_stroke">#99FFFFFF</color>
+    <color name="glass_highlight">#CCFFFFFF</color>
 </resources>
