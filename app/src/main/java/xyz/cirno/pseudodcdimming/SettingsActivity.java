@@ -186,13 +186,14 @@ public class SettingsActivity extends Activity {
                     return true;
                 }
                 writePref("minimum_brightness", v2);
+                minimumBrightnessSummary.setText(String.format(Locale.ROOT, "%.5f%%", v2 * 100));
                 tryApplyPref();
             } catch (NumberFormatException e) {
                 Toast.makeText(this, getString(R.string.err_number), Toast.LENGTH_SHORT).show();
             }
             return true;
         });
-        minimumBrightnessSummary = cardSummary(brightnessCard, "0.00%");
+        minimumBrightnessSummary = cardSummary(brightnessCard, "0.00000%");
         cardRow(brightnessCard, minimumBrightnessText);
 
         // 3. 增益二次应用开关
@@ -281,6 +282,18 @@ public class SettingsActivity extends Activity {
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
+    /** 去掉小数末尾多余的零，最多保留五位小数。 */
+    private static String trimZeros(double value) {
+        String s = String.format(Locale.ROOT, "%.5f", value);
+        if (s.contains(".")) {
+            s = s.replaceAll("0+$", "");
+            if (s.endsWith(".")) {
+                s = s.substring(0, s.length() - 1);
+            }
+        }
+        return s;
+    }
+
     private LinearLayout card(ViewGroup.LayoutParams lp) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -357,9 +370,10 @@ public class SettingsActivity extends Activity {
                 enableSwitch.setOnCheckedChangeListener(null);
             }
             if (minimumBrightnessSummary != null) {
-                String s = String.format(Locale.ROOT, "%.2f%%", pref.minimumOverrideBacklightLevel * 100);
+                String s = String.format(Locale.ROOT, "%.5f%%", pref.minimumOverrideBacklightLevel * 100);
                 minimumBrightnessSummary.setText(s);
-                minimumBrightnessText.setText(String.format(Locale.ROOT, "%.2f", pref.minimumOverrideBacklightLevel * 100));
+                // 输入框保留有效位数，不补零，避免出现 7.98000 这种别扭显示
+                minimumBrightnessText.setText(trimZeros(pref.minimumOverrideBacklightLevel * 100));
             }
             if (gainTwiceSwitch != null) {
                 gainTwiceSwitch.setOnCheckedChangeListener(null);
