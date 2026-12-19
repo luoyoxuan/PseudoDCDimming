@@ -25,7 +25,16 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease assembleDebug --no-daemon
+          ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace > build.log 2>&1 || echo "BUILD_FAILED=1" >> $GITHUB_ENV
+
+      - name: Show build log
+        if: always()
+        run: |
+          tail -n 300 build.log || true
+
+      - name: Fail if build failed
+        if: env.BUILD_FAILED == '1'
+        run: exit 1
 
       - name: Sign release APK
         run: |
@@ -46,6 +55,8 @@ jobs:
           path: |
             app/build/outputs/apk/release/signed.apk
             app/build/outputs/apk/debug/*.apk
+            build.log
+          if-no-files-found: warn
 
       - name: Create release
         uses: softprops/action-gh-release@v2

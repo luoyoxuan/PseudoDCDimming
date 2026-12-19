@@ -40,6 +40,6 @@ dependencies {
     compileOnly('androidx.annotation:annotation-jvm:1.6.0')
     compileOnly project(path: ':hidden-api')
     compileOnly("io.github.libxposed:api:102.0.0")
-    implementation("io.github.libxposed:service:102.0.1")
+    implementation("io.github.libxposed:service:102.0.0")
     // coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
 }
