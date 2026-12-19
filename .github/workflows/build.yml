@@ -33,11 +33,10 @@ jobs:
           rc=1
           for attempt in 1 2 3; do
             echo "=== Gradle attempt $attempt ==="
-            ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace > build.log 2>&1
+            ./gradlew assembleRelease assembleDebug --no-daemon --stacktrace --warning-mode all > build.log 2>&1
             rc=$?
             if [ $rc -eq 0 ]; then break; fi
             echo "Attempt $attempt failed (exit $rc), retrying in 20s..."
-            tail -n 40 build.log
             sleep 20
           done
           if [ $rc -ne 0 ]; then echo "BUILD_FAILED=1" >> $GITHUB_ENV; fi
@@ -46,10 +45,8 @@ jobs:
         if: always()
         run: |
           if [ -f build.log ]; then
-            grep -n -E "error:|FAILURE|What went wrong|Caused by|> Task.*FAILED|Deprecated Gradle" build.log | tail -n 40 | while IFS= read -r line; do
-              echo "::error title=build::${line//$'\n'/ }"
-            done
-            tail -n 120 build.log
+            echo '--- BUILD LOG (tail) ---'
+            tail -n 200 build.log
           fi
 
       - name: Upload build log
