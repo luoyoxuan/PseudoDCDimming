@@ -10,6 +10,20 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+
+        maven {
+            url "https://api.xposed.info/"
+            content {
+                includeGroup("de.robv.android.xposed")
+            }
+        }
+    }
+
+    versionCatalogs {
+        libs {
+            version("refine", "4.3.0")
+            plugin('refine', 'dev.rikka.tools.refine').versionRef('refine')
+        }
     }
 }
 

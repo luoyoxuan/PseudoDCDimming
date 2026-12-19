@@ -1,274 +1,351 @@
 package xyz.cirno.pseudodcdimming;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.RemoteException;
 import android.os.SystemClock;
-import android.preference.CheckBoxPreference;
-import android.preference.EditTextPreference;
-import android.preference.Preference;
-import android.preference.PreferenceFragment;
-import android.preference.SwitchPreference;
-import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CompoundButton;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
-
+import android.widget.Toast;
 
 import java.util.Locale;
 
-@SuppressWarnings("deprecation")
+import io.github.libxposed.service.XposedServiceHelper;
+
+@SuppressLint("ViewTag")
 public class SettingsActivity extends Activity {
-    private final static String TAG = "SettingsActivity";
-    private SettingsFragment fragment;
-    private final Handler uiHandler = new Handler(Looper.myLooper());
-    private final HandlerTimer updateTimer = new HandlerTimer(uiHandler, 100, this::updateStatus);
+    private static final String TAG = "SettingsActivity";
+    private static final String PREF_GROUP = "config";
+
+    private static final int ERROR_NO_PREFS = 0x1;
+    private static final int ERROR_SERVICE_NOT_FOUND = 0x2;
+    private static final int ERROR_VERSION_MISMATCH = 0x4;
 
     private IBacklightOverrideService service;
     private IBacklightOverrideStateListener listener;
-    private SharedPreferences xsp = null;
-    private static final int ERROR_VERSION_MISMATCH = 0x4;
-    private static final int ERROR_SERVICE_NOT_FOUND = 0x2;
-    private static final int ERROR_NO_PREFS = 0x1;
+    private android.content.SharedPreferences remotePrefs;
+    private io.github.libxposed.service.XposedService xposedService;
+    private boolean serviceConnected = false;
 
-    private BacklightRequest requestBacklight;
-    private BacklightRequest overrideBacklight;
-    private float gain;
+    private BacklightRequest requestBacklight = BacklightRequest.INVALID;
+    private BacklightRequest overrideBacklight = BacklightRequest.INVALID;
+    private float gain = 1.0f;
 
     private long lastNotificationTime = 0;
     private long lastUpdatedNotificationTime = 0;
 
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
+    // UI 控件
+    private View errorBanner;
+    private TextView errorTitle;
+    private TextView errorMessage;
+    private ViewGroup content;
+    private android.widget.Switch enableSwitch;
+    private TextView minimumBrightnessText;
+    private TextView minimumBrightnessSummary;
+    private android.widget.Switch gainTwiceSwitch;
+    private TextView requestSummary;
+    private TextView overrideSummary;
+    private TextView gainSummary;
+
     @Override
-    @SuppressLint("WorldReadableFiles")
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.settings_activity);
 
+        errorBanner = findViewById(R.id.errorBanner);
+        errorTitle = findViewById(R.id.errorTitle);
+        errorMessage = findViewById(R.id.errorMessage);
+        content = findViewById(R.id.content);
+
+        buildUi();
+
         service = ServiceDiscovery.getService();
-        try {
-            xsp = getSharedPreferences("config", MODE_WORLD_READABLE);
-        } catch (SecurityException e) {
-            // MODE_WORLD_READABLE was removed in newer Android releases; the libxposed
-            // framework reads the module's private preferences through getRemotePreferences().
-            Log.w(TAG, "world-readable preferences unavailable, falling back to private", e);
-            xsp = getSharedPreferences("config", MODE_PRIVATE);
-        }
-        fragment = new SettingsFragment();
-        getFragmentManager()
-                .beginTransaction()
-                .replace(R.id.settings, fragment)
-                .commit();
+        getRemotePreferences();
+
         listener = new IBacklightOverrideStateListener.Stub() {
             @Override
-            public void onBacklightUpdated(BacklightRequest request, BacklightRequest override, float gain) throws RemoteException {
+            public void onBacklightUpdated(BacklightRequest request, BacklightRequest override, float g) {
                 lastNotificationTime = SystemClock.uptimeMillis();
                 requestBacklight = request;
                 overrideBacklight = override;
-                SettingsActivity.this.gain = gain;
+                gain = g;
             }
         };
+
         checkErrors();
-        syncXSharedPreferences();
+        refreshFromService();
     }
 
-    private void checkErrors() {
-        int errorLevel = 0;
-        if (service == null) {
-            errorLevel |= ERROR_SERVICE_NOT_FOUND;
-        }
-        if (ServiceDiscovery.isVersionMismatch()) {
-            errorLevel |= ERROR_VERSION_MISMATCH;
-        }
-        if (xsp == null) {
-            errorLevel |= ERROR_NO_PREFS;
-        }
+    // 通过 libxposed service 拿到可写的远程偏好（与 system_server 同源）
+    private void getRemotePreferences() {
+        try {
+            XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
+                @Override
+                public void onServiceBind(io.github.libxposed.service.XposedService s) {
+                    xposedService = s;
+                    remotePrefs = s.getRemotePreferences(PREF_GROUP);
+                    runOnUiThread(() -> {
+                        serviceConnected = true;
+                        checkErrors();
+                        refreshFromService();
+                    });
+                }
 
-        if ((errorLevel & ERROR_VERSION_MISMATCH) != 0) {
+                @Override
+                public void onServiceDied() {
+                    serviceConnected = false;
+                    xposedService = null;
+                    remotePrefs = null;
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ---------- UI 构建（HyperOS / MIUIx 观感） ----------
+
+    private void buildUi() {
+        content.setPadding(dp(20), dp(16), dp(20), dp(24));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+
+        // 1. 主开关卡片
+        LinearLayout enableCard = card(cardLp);
+        TextView enableTitle = cardTitle(enableCard, getString(R.string.pref_enable));
+        TextView enableSummary = cardSummary(enableCard, getString(R.string.pref_enable_summary));
+        enableSwitch = new android.widget.Switch(this);
+        enableSwitch.setChecked(remotePrefs != null && remotePrefs.getBoolean("enabled", false));
+        enableSwitch.setOnCheckedChangeListener((button, isChecked) -> {
+            writePref("enabled", isChecked);
+            enableSummary.setText(isChecked ? getString(R.string.pref_enable_on) : getString(R.string.pref_enable_off));
+            tryApplyPref();
+        });
+        enableCard.addView(enableSwitch, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        // 2. 最低亮度卡片
+        LinearLayout brightnessCard = card(cardLp);
+        cardTitle(brightnessCard, getString(R.string.pref_minimum_brightness));
+        minimumBrightnessText = new android.widget.EditText(this);
+        minimumBrightnessText.setHint("0.00");
+        minimumBrightnessText.setOnEditorActionListener((v, actionId, event) -> {
+            String txt = minimumBrightnessText.getText().toString().trim();
+            if (txt.isEmpty()) return true;
+            try {
+                float v2 = Float.parseFloat(txt) / 100.0f;
+                if (v2 < 0.0f || v2 > 1.0f) {
+                    Toast.makeText(this, getString(R.string.err_range), Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                writePref("minimum_brightness", v2);
+                tryApplyPref();
+            } catch (NumberFormatException e) {
+                Toast.makeText(this, getString(R.string.err_number), Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        });
+        minimumBrightnessSummary = cardSummary(brightnessCard, "0.00%");
+        cardRow(brightnessCard, minimumBrightnessText);
+
+        // 3. 增益二次应用开关
+        LinearLayout gainCard = card(cardLp);
+        cardTitle(gainCard, getString(R.string.pref_gain_twice));
+        TextView gainSummaryText = cardSummary(gainCard, getString(R.string.pref_gain_twice_summary));
+        gainTwiceSwitch = new android.widget.Switch(this);
+        gainTwiceSwitch.setChecked(remotePrefs != null && remotePrefs.getBoolean("gain_applied_twice", false));
+        gainTwiceSwitch.setOnCheckedChangeListener((button, isChecked) -> {
+            writePref("gain_applied_twice", isChecked);
+            tryApplyPref();
+        });
+        gainCard.addView(gainTwiceSwitch, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+
+        // 4. 状态卡片
+        LinearLayout statusCard = card(cardLp);
+        cardTitle(statusCard, getString(R.string.pref_status));
+        requestSummary = cardSummary(statusCard, "--");
+        overrideSummary = cardSummary(statusCard, "--");
+        gainSummary = cardSummary(statusCard, "--");
+
+        // 5. 项目主页
+        LinearLayout projectCard = card(cardLp);
+        cardTitle(projectCard, getString(R.string.pref_project));
+        TextView projectSummary = cardSummary(projectCard, getString(R.string.pref_project_summary));
+        projectCard.setOnClickListener(v ->
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.project_url)))));
+
+        content.addView(enableCard);
+        content.addView(brightnessCard);
+        content.addView(gainCard);
+        content.addView(statusCard);
+        content.addView(projectCard);
+    }
+
+    private LinearLayout card(ViewGroup.LayoutParams lp) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackground(getDrawable(R.drawable.miui_card));
+        c.setPadding(dp(16), dp(14), dp(16), dp(14));
+        c.setLayoutParams(lp);
+        return c;
+    }
+
+    private TextView cardTitle(ViewGroup card, String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(0xFF1A1C1E);
+        t.setTextSize(16f);
+        t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        t.setPadding(0, 0, 0, dp(8));
+        card.addView(t);
+        return t;
+    }
+
+    private TextView cardSummary(ViewGroup card, String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(0xFF8A8F99);
+        t.setTextSize(13f);
+        t.setPadding(0, dp(2), 0, 0);
+        card.addView(t);
+        return t;
+    }
+
+    private void cardRow(ViewGroup card, View child) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(child, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(row);
+    }
+
+    private int dp(int value) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value,
+                getResources().getDisplayMetrics());
+    }
+
+    // ---------- 偏好读写 ----------
+
+    private void writePref(String key, Object value) {
+        if (remotePrefs == null) return;
+        android.content.SharedPreferences.Editor e = remotePrefs.edit();
+        if (value instanceof Boolean) e.putBoolean(key, (Boolean) value);
+        else if (value instanceof Float) e.putFloat(key, (Float) value);
+        else if (value instanceof String) e.putString(key, (String) value);
+        e.apply();
+    }
+
+    private void tryApplyPref() {
+        if (service == null) return;
+        try {
+            var pref = service.getPreference();
+            pref.enabled = remotePrefs.getBoolean("enabled", false);
+            pref.minimumOverrideBacklightLevel = remotePrefs.getFloat("minimum_brightness", 0.0f);
+            pref.duplicateApplicationWorkaround = remotePrefs.getBoolean("gain_applied_twice", false);
+            service.putPreference(pref);
+        } catch (RemoteException ex) {
+            Toast.makeText(this, getString(R.string.err_remote), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshFromService() {
+        if (service == null) return;
+        try {
+            var pref = service.getPreference();
+            if (enableSwitch != null) {
+                enableSwitch.setOnCheckedChangeListener(null);
+                enableSwitch.setChecked(pref.enabled);
+                enableSwitch.setOnCheckedChangeListener(null);
+            }
+            if (minimumBrightnessSummary != null) {
+                String s = String.format(Locale.ROOT, "%.2f%%", pref.minimumOverrideBacklightLevel * 100);
+                minimumBrightnessSummary.setText(s);
+                minimumBrightnessText.setText(String.format(Locale.ROOT, "%.2f", pref.minimumOverrideBacklightLevel * 100));
+            }
+            if (gainTwiceSwitch != null) {
+                gainTwiceSwitch.setOnCheckedChangeListener(null);
+                gainTwiceSwitch.setChecked(pref.duplicateApplicationWorkaround);
+                gainTwiceSwitch.setOnCheckedChangeListener(null);
+            }
+        } catch (RemoteException ignored) {
+        }
+        updateStatus();
+    }
+
+    // ---------- 状态 ----------
+
+    private void checkErrors() {
+        int level = 0;
+        if (service == null && !serviceConnected) level |= ERROR_SERVICE_NOT_FOUND;
+        if (ServiceDiscovery.isVersionMismatch()) level |= ERROR_VERSION_MISMATCH;
+        if (remotePrefs == null) level |= ERROR_NO_PREFS;
+
+        if ((level & ERROR_VERSION_MISMATCH) != 0) {
             setError(R.string.version_mismatch_title, R.string.version_mismatch_message);
-        } else if ((errorLevel & ERROR_SERVICE_NOT_FOUND) != 0) {
+        } else if ((level & ERROR_SERVICE_NOT_FOUND) != 0) {
             setError(R.string.not_loaded_title, R.string.not_loaded_message);
-        } else if ((errorLevel & ERROR_NO_PREFS) != 0) {
+        } else if ((level & ERROR_NO_PREFS) != 0) {
             setError(R.string.no_prefs_title, R.string.no_prefs_message);
         } else {
-            findViewById(R.id.errorBanner).setVisibility(android.view.View.GONE);
+            errorBanner.setVisibility(View.GONE);
         }
     }
 
     private void setError(int titleId, int messageId) {
-        ((TextView)findViewById(R.id.errorTitle)).setText(titleId);
-        ((TextView)findViewById(R.id.errorMessage)).setText(messageId);
-        findViewById(R.id.errorBanner).setVisibility(android.view.View.VISIBLE);
+        errorTitle.setText(titleId);
+        errorMessage.setText(messageId);
+        errorBanner.setVisibility(View.VISIBLE);
     }
 
-    private void syncXSharedPreferences() {
-        if (service == null || xsp == null) return;
-        BacklightOverridePreference pref;
-        try {
-            pref = service.getPreference();
-        } catch (RemoteException e) {
-            return;
-        }
-        boolean dirty = xsp.getBoolean("enabled", false) != pref.enabled;
-        dirty = dirty || xsp.getFloat("minimum_brightness", 0.0f) != pref.minimumOverrideBacklightLevel;
-        dirty = dirty || xsp.getBoolean("gain_applied_twice", false) != pref.duplicateApplicationWorkaround;
-
-        if (dirty) {
-            writeXSharedPreferences(pref);
-        }
-    }
-
-    private void writeXSharedPreferences(BacklightOverridePreference pref) {
-        if (xsp == null) return;
-        xsp.edit()
-                .putBoolean("enabled", pref.enabled)
-                .putFloat("minimum_brightness", pref.minimumOverrideBacklightLevel)
-                .putBoolean("gain_applied_twice", pref.duplicateApplicationWorkaround)
-                .apply();
-    }
     private void updateStatus() {
         if (lastUpdatedNotificationTime == lastNotificationTime) return;
-        fragment.updateStatus(requestBacklight, overrideBacklight, gain);
+        if (requestBacklight == BacklightRequest.INVALID || overrideBacklight == BacklightRequest.INVALID) return;
+        requestSummary.setText(String.format(Locale.ROOT, "%.2f%%  (%.2f cd/m²)",
+                requestBacklight.backlightLevel * 100, requestBacklight.backlightNits));
+        overrideSummary.setText(String.format(Locale.ROOT, "%.2f%%  (%.2f cd/m²)",
+                overrideBacklight.backlightLevel * 100, overrideBacklight.backlightNits));
+        gainSummary.setText(String.format(Locale.ROOT, "%.5f", gain));
         lastUpdatedNotificationTime = lastNotificationTime;
     }
+
+    private final Runnable statusTick = this::updateStatus;
+
     @Override
     protected void onResume() {
         super.onResume();
         if (service != null) {
             try {
                 service.registerBacklightOverrideStateListener(listener);
-                updateTimer.start();
+                uiHandler.postDelayed(statusTick, 100);
             } catch (RemoteException e) {
-                Log.e(TAG, "failed to register listener", e);
             }
         }
+        refreshFromService();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        uiHandler.removeCallbacks(statusTick);
         if (service != null) {
             try {
-                updateTimer.stop();
                 service.removeBacklightOverrideStateListener(listener);
-            } catch (RemoteException e) {
-                Log.e(TAG, "failed to unregister listener", e);
+            } catch (RemoteException ignored) {
             }
         }
-    }
-
-    public static class SettingsFragment extends PreferenceFragment {
-        private IBacklightOverrideService service;
-        private SwitchPreference enablePref;
-        private EditTextPreference minimumBrightnessPref;
-        private CheckBoxPreference gainAppliedTwicePref;
-
-        private Preference requestBacklightPref;
-        private Preference overrideBacklightPref;
-        private Preference gainPref;
-
-        @Override
-        public void onCreate(Bundle savedInstanceState) {
-            super.onCreate(savedInstanceState);
-            addPreferencesFromResource(R.xml.root_preferences);
-
-            final var activity = (SettingsActivity) getActivity();
-            if (activity == null) return;
-            service = activity.service;
-
-            enablePref = (SwitchPreference) findPreference("enable");
-            if (enablePref != null) {
-                enablePref.setOnPreferenceChangeListener((p, v) -> {
-                    try {
-                        final var pref = service.getPreference();
-                        pref.enabled = (Boolean) v;
-                        service.putPreference(pref);
-                        activity.writeXSharedPreferences(pref);
-                        return true;
-                    } catch (RemoteException e) {
-                        return false;
-                    }
-                });
-            }
-
-
-            minimumBrightnessPref = (EditTextPreference) findPreference("minimum_brightness");
-            if (minimumBrightnessPref != null) {
-                minimumBrightnessPref.setOnPreferenceChangeListener((p, v) -> {
-                    try {
-                        final var fvalue = Float.parseFloat((String) v) / 100.0f;
-                        if (fvalue > 1.0f || fvalue < 0.0f) return false;
-                        final var pref = service.getPreference();
-                        pref.minimumOverrideBacklightLevel = fvalue;
-                        service.putPreference(pref);
-                        updateMinimumBrightnessPreference(fvalue);
-                        activity.writeXSharedPreferences(pref);
-                        return true;
-                    } catch (Exception e) {
-                        return false;
-                    }
-                });
-            }
-
-            gainAppliedTwicePref = (CheckBoxPreference) findPreference("gain_applied_twice");
-            if (gainAppliedTwicePref != null) {
-                gainAppliedTwicePref.setOnPreferenceChangeListener((p, v) -> {
-                    try {
-                        final var pref = service.getPreference();
-                        pref.duplicateApplicationWorkaround = (Boolean) v;
-                        service.putPreference(pref);
-                        activity.writeXSharedPreferences(pref);
-                        return true;
-                    } catch (Exception e) {
-                        return false;
-                    }
-                });
-            }
-
-            requestBacklightPref = findPreference("request_brightness");
-            overrideBacklightPref = findPreference("actual_brightness");
-            gainPref = findPreference("gain");
-
-            findPreference("project_home").setOnPreferenceClickListener(p -> {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getResources().getString(R.string.project_url))));
-                return true;
-            });
-        }
-
-        @Override
-        public void onResume() {
-            super.onResume();
-            final SettingsActivity activity = (SettingsActivity) getActivity();
-            if (activity == null || activity.service == null) {
-                findPreference("settings").setEnabled(false);
-                findPreference("status").setEnabled(false);
-            } else {
-                try {
-                    var pref = service.getPreference();
-                    enablePref.setChecked(pref.enabled);
-                    updateMinimumBrightnessPreference(pref.minimumOverrideBacklightLevel);
-                    gainAppliedTwicePref.setChecked(pref.duplicateApplicationWorkaround);
-                } catch (Exception e) {
-                    // ignore
-                }
-
-            }
-        }
-
-        public void updateStatus(BacklightRequest request, BacklightRequest effective, float gain) {
-            requestBacklightPref.setSummary(String.format(Locale.ROOT, "%.2f%% (%.2f cd/m²)", request.backlightLevel * 100, request.backlightNits));
-            overrideBacklightPref.setSummary(String.format(Locale.ROOT, "%.2f%% (%.2f cd/m²)", effective.backlightLevel * 100, effective.backlightNits));
-            gainPref.setSummary(String.format(Locale.ROOT, "%.5f", gain));
-        }
-
-        private void updateMinimumBrightnessPreference(float newValue) {
-            var s2 = String.format(Locale.ROOT, "%.2f", newValue * 100);
-            minimumBrightnessPref.setText(s2);
-            minimumBrightnessPref.setSummary(s2 + "%");
-        }
-
     }
 }

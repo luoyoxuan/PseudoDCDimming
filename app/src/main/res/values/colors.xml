@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="miui_card_bg">#FFFFFFFF</color>
+    <color name="miui_error_bg">#FFFDE7E9</color>
+</resources>

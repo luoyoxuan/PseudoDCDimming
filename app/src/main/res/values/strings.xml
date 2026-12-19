@@ -31,4 +31,19 @@
     <string name="project_url" translatable="false">https://github.com/dantmnf/PseudoDCDimming</string>
     <string name="gain_applied_twice_title" >Duplicated gain workaround</string>
     <string name="gain_applied_twice_summary" >Some devices will erroneously apply the gain twice, we can get around this by sending the square root of the gain.</string>
+
+    <!-- New MIUIx UI -->
+    <string name="pref_enable">Enable</string>
+    <string name="pref_enable_summary">Enable pseudo DC dimming</string>
+    <string name="pref_enable_on">Module is enabled</string>
+    <string name="pref_enable_off">Module is disabled</string>
+    <string name="pref_minimum_brightness">Minimum brightness</string>
+    <string name="pref_gain_twice">Duplicated gain workaround</string>
+    <string name="pref_gain_twice_summary">Apply the square root of the gain</string>
+    <string name="pref_status">Status</string>
+    <string name="pref_project">Project home</string>
+    <string name="pref_project_summary">View on GitHub</string>
+    <string name="err_range">Value must be between 0% and 100%</string>
+    <string name="err_number">Please enter a valid number</string>
+    <string name="err_remote">Failed to reach module service</string>
 </resources>
