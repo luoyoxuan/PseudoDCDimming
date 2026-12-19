@@ -21,8 +21,6 @@ dependencyResolutionManagement {
 
     versionCatalogs {
         libs {
-            version("refine", "4.3.0")
-            plugin('refine', 'dev.rikka.tools.refine').versionRef('refine')
         }
     }
 }
