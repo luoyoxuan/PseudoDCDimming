@@ -8,24 +8,25 @@ public class DisplayDeviceConfigProxy {
 
     public DisplayDeviceConfigProxy(Object obj) {
         this.obj = obj;
+        Method m = null;
         try {
-            getNitsFromBacklightMethod = obj.getClass().getDeclaredMethod("getNitsFromBacklight", float.class);
-            getNitsFromBacklightMethod.setAccessible(true);
-        } catch (Exception e) {
+            m = obj.getClass().getDeclaredMethod("getNitsFromBacklight", float.class);
+        } catch (NoSuchMethodException e) {
             try {
-                getNitsFromBacklightMethod = obj.getClass().getMethod("getNitsFromBacklight", float.class);
-                getNitsFromBacklightMethod.setAccessible(true);
-            } catch (Exception ex) {
+                m = obj.getClass().getMethod("getNitsFromBacklight", float.class);
+            } catch (NoSuchMethodException ex) {
                 throw new RuntimeException(ex);
             }
         }
+        m.setAccessible(true);
+        this.getNitsFromBacklightMethod = m;
     }
 
     float getNitsFromBacklight(float backlight) {
         try {
             var value = getNitsFromBacklightMethod.invoke(obj, backlight);
             if (value != null) {
-                return (float)value;
+                return (float) value;
             }
         } catch (Exception e) {
             // ignore
