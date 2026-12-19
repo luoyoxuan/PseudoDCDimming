@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色模式：卡片用半透明深色，壁纸仍可见 -->
+    <color name="miui_card_bg">#A61C1C1E</color>
+    <color name="miui_scrim">#99000000</color>
+    <color name="miui_error_bg">#B33A1214</color>
+    <color name="miui_title_text">#FFFFFFFF</color>
+    <color name="miui_title_shadow">#66000000</color>
+    <color name="miui_summary_text">#FFB9BDC4</color>
+</resources>

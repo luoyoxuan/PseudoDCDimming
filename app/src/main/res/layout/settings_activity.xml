@@ -2,7 +2,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?android:colorBackground">
+    android:background="@color/miui_scrim">
 
     <!-- 状态栏留白（edge-to-edge 下内容会绘制到状态栏区域） -->
     <View
@@ -20,7 +20,10 @@
         android:paddingTop="8dp"
         android:paddingBottom="12dp"
         android:text="@string/app_name"
-        android:textColor="#FF1A1C1E"
+        android:textColor="@color/miui_title_text"
+        android:shadowColor="@color/miui_title_shadow"
+        android:shadowDy="1"
+        android:shadowRadius="6"
         android:textSize="30sp"
         android:textStyle="bold" />
 

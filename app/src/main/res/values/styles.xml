@@ -3,7 +3,12 @@
     <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- 透明窗口背景，让下层设备壁纸透出 -->
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <!-- Android 12+ 跨窗口模糊（设备支持时生效） -->
+        <item name="android:windowBlurBehindEnabled">true</item>
+        <item name="android:windowBlurBehindBlurRadius">80dp</item>
         <item name="android:colorPrimary">#FF3457D5</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>

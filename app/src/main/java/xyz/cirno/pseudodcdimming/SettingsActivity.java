@@ -66,6 +66,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        showWallpaperBehind();
         setContentView(R.layout.settings_activity);
 
         errorBanner = findViewById(R.id.errorBanner);
@@ -117,6 +118,19 @@ public class SettingsActivity extends Activity {
             });
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * 让窗口透出设备桌面壁纸（MIUIx 设置页观感）。
+     * 需要 windowIsTranslucent + 半透明背景，否则壁纸会被窗口背景遮住。
+     */
+    private void showWallpaperBehind() {
+        final var window = getWindow();
+        // FLAG_SHOW_WALLPAPER 需要窗口背景透明，壁纸才会透出
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_OPAQUE);
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                android.graphics.Color.TRANSPARENT));
     }
 
     // ---------- UI 构建（HyperOS / MIUIx 观感） ----------
@@ -306,7 +320,7 @@ public class SettingsActivity extends Activity {
     private TextView cardTitle(ViewGroup card, String text) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextColor(0xFF1A1C1E);
+        t.setTextColor(getColor(R.color.miui_title_text));
         t.setTextSize(16f);
         t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         t.setPadding(0, 0, 0, dp(8));
@@ -317,7 +331,7 @@ public class SettingsActivity extends Activity {
     private TextView cardSummary(ViewGroup card, String text) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTextColor(0xFF8A8F99);
+        t.setTextColor(getColor(R.color.miui_summary_text));
         t.setTextSize(13f);
         t.setPadding(0, dp(2), 0, 0);
         card.addView(t);
