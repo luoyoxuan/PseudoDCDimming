@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +59,8 @@ class MiuixSettingsActivity : ComponentActivity() {
 
     var enabled by mutableStateOf(false)
     var minimumBrightness by mutableStateOf(0.0f)
+    /** 输入框里显示的原始文本，避免精度被格式化截断 */
+    var minimumBrightnessText by mutableStateOf("0")
     var gainAppliedTwice by mutableStateOf(false)
 
     var requestBacklight by mutableStateOf<BacklightRequest?>(null)
@@ -140,6 +141,7 @@ class MiuixSettingsActivity : ComponentActivity() {
         val p = remotePrefs ?: return
         enabled = p.getBoolean("enabled", false)
         minimumBrightness = p.getFloat("minimum_brightness", 0.0f)
+        minimumBrightnessText = percentInputText(minimumBrightness)
         gainAppliedTwice = p.getBoolean("gain_applied_twice", false)
         prefsRevision++
     }
@@ -184,6 +186,7 @@ class MiuixSettingsActivity : ComponentActivity() {
             if (remotePrefs == null) {
                 enabled = pref.enabled
                 minimumBrightness = pref.minimumOverrideBacklightLevel
+                minimumBrightnessText = percentInputText(minimumBrightness)
                 gainAppliedTwice = pref.duplicateApplicationWorkaround
                 prefsRevision++
             }
@@ -330,20 +333,17 @@ private fun MiuixApp(isDark: Boolean, state: MiuixSettingsActivity) {
                 item { SmallTitle(context.getString(R.string.pref_minimum_brightness)) }
 
                 item {
-                    var text by remember { mutableStateOf(formatPercent(state.minimumBrightness)) }
-                    LaunchedEffect(state.prefsRevision) {
-                        text = formatPercent(state.minimumBrightness)
-                    }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         insideMargin = PaddingValues(16.dp),
                     ) {
                         Column {
                             TextField(
-                                value = text,
+                                value = state.minimumBrightnessText,
                                 onValueChange = { v ->
-                                    text = v
-                                    v.trim().toFloatOrNull()?.let { f ->
+                                    val cleaned = v.filter { it.isDigit() || it == '.' }
+                                    state.minimumBrightnessText = cleaned
+                                    cleaned.toFloatOrNull()?.let { f ->
                                         if (f in 0f..100f) state.writeMinimumBrightness(f)
                                     }
                                 },
@@ -449,12 +449,20 @@ private fun formatPercent(level: Float): String {
     return formatAdaptive(level * 100f)
 }
 
+/** 输入框用的文本：与 formatPercent 同样的自适应格式。 */
+private fun percentInputText(level: Float): String {
+    return formatAdaptive(level * 100f)
+}
+
 /**
- * 自适应小数位数：最多保留 5 位，去掉末尾多余的零。
- * 例如 7.98 -> "7.98"，7.98125 -> "7.98125"，0.5 -> "0.5"。
+ * 自适应小数位数：按 Float 精度（7 位有效数字）显示，去掉末尾多余的零，不截断。
  */
 private fun formatAdaptive(value: Float): String {
     if (value == 0f) return "0"
-    val s = String.format(Locale.ROOT, "%.5f", value)
-    return s.trimEnd('0').trimEnd('.')
+    var s = String.format(Locale.ROOT, "%.7g", value)
+    if (s.contains('E') || s.contains('e')) {
+        s = java.math.BigDecimal(s).stripTrailingZeros().toPlainString()
+    }
+    if (s.contains('.')) s = s.trimEnd('0').trimEnd('.')
+    return s
 }

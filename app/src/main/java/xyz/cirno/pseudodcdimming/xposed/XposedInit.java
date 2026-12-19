@@ -48,11 +48,6 @@ public class XposedInit extends XposedModule {
         }
     }
 
-    /**
-     * 旧一代代码里执行。返回 true 表示允许热重载。
-     * 必须在这里停掉模块自己的线程/回调并清掉对系统对象的引用，
-     * 否则旧类加载器会被钉住，热重载后内存泄漏、旧钩子残留。
-     */
     @Override
     public boolean onHotReloading(HotReloadingParam param) {
         try {
@@ -60,9 +55,7 @@ public class XposedInit extends XposedModule {
             if (svc != null) {
                 svc.shutdown();
             }
-            // 清掉内部屏标记，避免旧实例引用被系统对象持有
             isInternalMap.clear();
-            // 显式摘掉旧钩子，让新代码干净地重新安装
             unhookQuietly(handleSetBacklight);
             unhookQuietly(handleBacklightAdapterCtor);
             unhookQuietly(handleLocalDisplayDevice);
@@ -80,14 +73,9 @@ public class XposedInit extends XposedModule {
         }
     }
 
-    /**
-     * 新一代代码里执行。旧钩子已由 onHotReloading 摘除，
-     * 这里重新安装全部钩子并重建服务（远程偏好会重新读取）。
-     */
     @Override
     public void onHotReloaded(HotReloadedParam param) {
         try {
-            // 默认实现会 unhook 旧句柄；我们已在 onHotReloading 摘过，这里清一下残留
             param.getOldHookHandles().forEach(XposedInterface.HookHandle::unhook);
         } catch (Throwable ignored) {
         }
@@ -108,6 +96,7 @@ public class XposedInit extends XposedModule {
 
     private void init(ClassLoader classLoader) throws Exception {
         this.currentClassLoader = classLoader;
+        SurfaceControlCompat.setClassLoader(classLoader);
         if (Build.VERSION.SDK_INT >= 34) {
             DisplayControlProxy.initialize(classLoader);
         }
@@ -119,11 +108,9 @@ public class XposedInit extends XposedModule {
         final var backlightAdapter = loadClass("com.android.server.display.LocalDisplayAdapter$BacklightAdapter", classLoader);
         final var localDisplayAdapter = loadClass("com.android.server.display.LocalDisplayAdapter", classLoader);
 
-        // 4 参数 setBacklight(float, float, float, float)
         Method backlightAdapter_setBacklight = findMethod(backlightAdapter, "setBacklight",
                 float.class, float.class, float.class, float.class);
 
-        // 样本：HyperOS 4 走 5 参数 setBacklight(float, float, float, float, boolean)
         Method hookTarget = backlightAdapter_setBacklight;
         String miuiVersion = getSystemProperty(classLoader, "ro.mi.os.version.name");
         if ("OS4.0".equals(miuiVersion)) {
@@ -138,7 +125,6 @@ public class XposedInit extends XposedModule {
         }
         final Method target = hookTarget;
 
-        // LocalDisplayDevice 构造器
         Constructor<?> localDisplayDeviceCtor = findConstructor(localDisplayDevice,
                 localDisplayAdapter,
                 IBinder.class,
@@ -161,7 +147,6 @@ public class XposedInit extends XposedModule {
                     return result;
                 });
 
-        // BacklightAdapter 构造器
         final var surfaceControlProxy = loadClass(
                 "com.android.server.display.LocalDisplayAdapter$SurfaceControlProxy", classLoader);
         Constructor<?> backlightAdapterCtor = findConstructor(backlightAdapter,
@@ -176,8 +161,9 @@ public class XposedInit extends XposedModule {
                         final var token = (IBinder) chain.getArg(0);
                         final var staticInfo = SurfaceControlCompat.getStaticDisplayInfo(token);
                         if (staticInfo != null) {
-                            isInternalMap.put(chain.getThisObject(), staticInfo.isInternal);
-                            if (staticInfo.isInternal) {
+                            final boolean internal = SurfaceControlCompat.isInternal(staticInfo);
+                            isInternalMap.put(chain.getThisObject(), internal);
+                            if (internal) {
                                 overrideService.backlightAdapter =
                                         new BacklightAdapterProxy(chain.getThisObject(), target);
                             }
@@ -187,7 +173,6 @@ public class XposedInit extends XposedModule {
                     return result;
                 });
 
-        // setBacklight（原始 void 方法，返回值被框架忽略）
         handleSetBacklight = hook(target)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
@@ -222,10 +207,8 @@ public class XposedInit extends XposedModule {
 
                         float lateGain = -1.0f;
                         if (overrideBacklight.backlightLevel > prevOverride.overrideRequest.backlightLevel) {
-                            // 硬件亮度升高：先设增益（变暗），再调亮度（变亮）
                             overrideService.setTransformGain(overrideState.gain);
                         } else {
-                            // 硬件亮度降低：先调亮度（变暗），后设增益（变亮），避免亮闪
                             lateGain = overrideState.gain;
                         }
 
@@ -242,7 +225,6 @@ public class XposedInit extends XposedModule {
                     }
                 });
 
-        // IDisplayManager$Stub.onTransact 处理 ServiceDiscovery
         final var binderServiceClass = loadClass(
                 "com.android.server.display.DisplayManagerService$BinderService", classLoader);
         Method onTransact = findMethod(
@@ -263,7 +245,6 @@ public class XposedInit extends XposedModule {
 
                         final var pmb = ServiceManager.getService("package");
                         if (pmb == null) {
-                            // PMS 尚未就绪，交给原方法
                             return chain.proceed();
                         }
                         final int uid = Binder.getCallingUid();
