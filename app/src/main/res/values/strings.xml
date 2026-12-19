@@ -41,6 +41,9 @@
     <string name="pref_gain_twice">Duplicated gain workaround</string>
     <string name="pref_gain_twice_summary">Apply the square root of the gain</string>
     <string name="pref_status">Status</string>
+    <string name="status_request">Requested</string>
+    <string name="status_override">Applied</string>
+    <string name="status_gain">Gain</string>
     <string name="pref_project">Project home</string>
     <string name="pref_project_summary">View on GitHub</string>
     <string name="err_range">Value must be between 0% and 100%</string>

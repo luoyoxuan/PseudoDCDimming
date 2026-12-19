@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">伪 DC 调光</string>
-    <string name="no_prefs_message">在 LSPosed 中启用模块并重新启动应用以保存设置。</string>
-    <string name="xposed_description">通过软件亮度增益为部分 OLED 屏幕在低亮度下启用替代（类 DC）调制方式。</string>
     <string name="title_activity_settings">模块设置</string>
+
     <string name="settings_header">设置</string>
     <string name="enable_title">启用</string>
     <string name="minimum_brightness_title">最低硬件亮度</string>
@@ -11,14 +10,49 @@
     <string name="target_brightness_title">目标亮度</string>
     <string name="hal_brightness_title">硬件亮度</string>
     <string name="gain_title">软件亮度（增益）</string>
+
     <string name="not_loaded_title">服务未运行</string>
     <string name="not_loaded_message">在 LSPosed 中启用模块并重新启动设备。</string>
-    <string name="no_prefs_title">无法保存设置</string>
+
     <string name="version_mismatch_title">服务版本不匹配</string>
     <string name="version_mismatch_message">重新启动设备以激活更新后的服务。</string>
+
+    <string name="no_prefs_title">无法保存设置</string>
+    <string name="no_prefs_message">在 LSPosed 中启用模块并重新启动应用以保存设置。</string>
+
+    <string name="xposed_description">通过软件亮度增益为部分 OLED 屏幕在低亮度下启用替代（类 DC）调制方式。</string>
+    <string name="loading_summary" translatable="false">…</string>
+
     <string name="about_title">关于</string>
     <string name="version_title">版本</string>
     <string name="project_home_title">项目主页</string>
-    <string name="gain_applied_twice_title" >修复重复应用的增益</string>
-    <string name="gain_applied_twice_summary" >一些设备会错误地应用两次增益，我们可以通过发送增益的平方根来绕过这个问题。</string>
+    <string name="gain_applied_twice_title">修复重复应用的增益</string>
+    <string name="gain_applied_twice_summary">一些设备会错误地应用两次增益，我们可以通过发送增益的平方根来绕过这个问题。</string>
+
+    <!-- 新版界面 -->
+    <string name="pref_enable">启用</string>
+    <string name="pref_enable_summary">启用伪 DC 调光</string>
+    <string name="pref_enable_on">模块已启用</string>
+    <string name="pref_enable_off">模块已关闭</string>
+    <string name="pref_minimum_brightness">最低亮度</string>
+    <string name="pref_gain_twice">修复重复应用的增益</string>
+    <string name="pref_gain_twice_summary">发送增益的平方根</string>
+    <string name="pref_status">状态</string>
+    <string name="status_request">请求亮度</string>
+    <string name="status_override">实际亮度</string>
+    <string name="status_gain">增益</string>
+    <string name="pref_project">项目主页</string>
+    <string name="pref_project_summary">在 GitHub 上查看</string>
+    <string name="err_range">数值必须在 0% 到 100% 之间</string>
+    <string name="err_number">请输入有效数字</string>
+    <string name="err_remote">无法连接模块服务</string>
+
+    <!-- 热重载 -->
+    <string name="pref_hot_reload">热重载模块</string>
+    <string name="pref_hot_reload_summary">应用更新后的模块代码，无需重启</string>
+    <string name="hot_reload_running">正在重载…</string>
+    <string name="hot_reload_no_service">模块服务未连接</string>
+    <string name="hot_reload_no_target">没有正在运行的已注入进程</string>
+    <string name="hot_reload_failed">热重载请求失败</string>
+    <string name="hot_reload_up_to_date">所有目标都已是最新代码</string>
 </resources>

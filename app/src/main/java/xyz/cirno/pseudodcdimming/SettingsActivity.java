@@ -72,6 +72,7 @@ public class SettingsActivity extends Activity {
         errorTitle = findViewById(R.id.errorTitle);
         errorMessage = findViewById(R.id.errorMessage);
         content = findViewById(R.id.content);
+        applyWindowInsets();
 
         buildUi();
 
@@ -120,10 +121,41 @@ public class SettingsActivity extends Activity {
 
     // ---------- UI 构建（HyperOS / MIUIx 观感） ----------
 
+    /**
+     * targetSdk 35+ 强制 edge-to-edge，内容会绘制到状态栏与导航栏下方，
+     * 这里按系统栏高度给标题和内容留出空间。
+     */
+    private void applyWindowInsets() {
+        final View spacer = findViewById(R.id.statusBarSpacer);
+        final View root = findViewById(android.R.id.content);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = 0;
+            int bottom = 0;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                final var bars = insets.getInsets(
+                        android.view.WindowInsets.Type.statusBars()
+                                | android.view.WindowInsets.Type.navigationBars());
+                top = bars.top;
+                bottom = bars.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
+            }
+            final var lp = spacer.getLayoutParams();
+            if (lp.height != top) {
+                lp.height = top;
+                spacer.setLayoutParams(lp);
+            }
+            content.setPadding(dp(20), dp(16), dp(20), dp(24) + bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
     private void buildUi() {
-        content.setPadding(dp(20), dp(16), dp(20), dp(24));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.bottomMargin = dp(12);
 
         // 1. 主开关卡片
         LinearLayout enableCard = card(cardLp);
@@ -179,9 +211,9 @@ public class SettingsActivity extends Activity {
         // 4. 状态卡片
         LinearLayout statusCard = card(cardLp);
         cardTitle(statusCard, getString(R.string.pref_status));
-        requestSummary = cardSummary(statusCard, "--");
-        overrideSummary = cardSummary(statusCard, "--");
-        gainSummary = cardSummary(statusCard, "--");
+        requestSummary = cardSummary(statusCard, getString(R.string.status_request) + ": --");
+        overrideSummary = cardSummary(statusCard, getString(R.string.status_override) + ": --");
+        gainSummary = cardSummary(statusCard, getString(R.string.status_gain) + ": --");
 
         // 5. 项目主页
         LinearLayout projectCard = card(cardLp);
@@ -367,11 +399,14 @@ public class SettingsActivity extends Activity {
     private void updateStatus() {
         if (lastUpdatedNotificationTime == lastNotificationTime) return;
         if (requestBacklight == BacklightRequest.INVALID || overrideBacklight == BacklightRequest.INVALID) return;
-        requestSummary.setText(String.format(Locale.ROOT, "%.2f%%  (%.2f cd/m²)",
+        requestSummary.setText(getString(R.string.status_request) + ": "
+                + String.format(Locale.ROOT, "%.2f%%  (%.2f cd/m²)",
                 requestBacklight.backlightLevel * 100, requestBacklight.backlightNits));
-        overrideSummary.setText(String.format(Locale.ROOT, "%.2f%%  (%.2f cd/m²)",
+        overrideSummary.setText(getString(R.string.status_override) + ": "
+                + String.format(Locale.ROOT, "%.2f%%  (%.2f cd/m²)",
                 overrideBacklight.backlightLevel * 100, overrideBacklight.backlightNits));
-        gainSummary.setText(String.format(Locale.ROOT, "%.5f", gain));
+        gainSummary.setText(getString(R.string.status_gain) + ": "
+                + String.format(Locale.ROOT, "%.5f", gain));
         lastUpdatedNotificationTime = lastNotificationTime;
     }
 

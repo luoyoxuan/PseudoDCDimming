@@ -4,10 +4,33 @@
     android:orientation="vertical"
     android:background="?android:colorBackground">
 
+    <!-- 状态栏留白（edge-to-edge 下内容会绘制到状态栏区域） -->
+    <View
+        android:id="@+id/statusBarSpacer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp" />
+
+    <!-- HyperOS 式大标题头 -->
+    <TextView
+        android:id="@+id/headerTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="24dp"
+        android:paddingEnd="24dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp"
+        android:text="@string/app_name"
+        android:textColor="#FF1A1C1E"
+        android:textSize="30sp"
+        android:textStyle="bold" />
+
     <FrameLayout
         android:id="@+id/errorBanner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="8dp"
         android:background="@drawable/miui_error_banner"
         android:visibility="gone"
         android:padding="12dp">
@@ -39,6 +62,8 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="24dp"
         android:scrollbars="none">
 
         <LinearLayout
