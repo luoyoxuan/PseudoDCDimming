@@ -107,7 +107,7 @@ public class SettingsActivity extends Activity {
                 }
 
                 @Override
-                public void onServiceDied() {
+                public void onServiceDied(io.github.libxposed.service.XposedService s) {
                     serviceConnected = false;
                     xposedService = null;
                     remotePrefs = null;
