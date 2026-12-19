@@ -1,9 +1,7 @@
 <resources>
     <string name="app_name">Pseudo DC Dimming</string>
-    <!-- Settings Activity Title -->
     <string name="title_activity_settings">Module Settings</string>
 
-    <!-- Preference Titles -->
     <string name="settings_header">Settings</string>
     <string name="enable_title">Enable</string>
     <string name="minimum_brightness_title">Minimum HAL brightness</string>
@@ -24,15 +22,13 @@
     <string name="xposed_description">Enable alternative modulation (likely DC-like) on low brightness for some OLED displays by using software brightness gain.</string>
     <string name="loading_summary" translatable="false">…</string>
 
-    <!-- About -->
     <string name="about_title">About</string>
     <string name="version_title">Version</string>
     <string name="project_home_title">Project home</string>
     <string name="project_url" translatable="false">https://github.com/dantmnf/PseudoDCDimming</string>
-    <string name="gain_applied_twice_title" >Duplicated gain workaround</string>
-    <string name="gain_applied_twice_summary" >Some devices will erroneously apply the gain twice, we can get around this by sending the square root of the gain.</string>
+    <string name="gain_applied_twice_title">Duplicated gain workaround</string>
+    <string name="gain_applied_twice_summary">Some devices will erroneously apply the gain twice, we can get around this by sending the square root of the gain.</string>
 
-    <!-- New MIUIx UI -->
     <string name="pref_enable">Enable</string>
     <string name="pref_enable_summary">Enable pseudo DC dimming</string>
     <string name="pref_enable_on">Module is enabled</string>
@@ -49,13 +45,4 @@
     <string name="err_range">Value must be between 0% and 100%</string>
     <string name="err_number">Please enter a valid number</string>
     <string name="err_remote">Failed to reach module service</string>
-
-    <!-- Hot reload -->
-    <string name="pref_hot_reload">Hot reload module</string>
-    <string name="pref_hot_reload_summary">Apply updated module code without rebooting</string>
-    <string name="hot_reload_running">Reloading…</string>
-    <string name="hot_reload_no_service">Module service not connected</string>
-    <string name="hot_reload_no_target">No hooked process is running</string>
-    <string name="hot_reload_failed">Hot reload request failed</string>
-    <string name="hot_reload_up_to_date">All targets already up to date</string>
 </resources>

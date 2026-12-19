@@ -29,7 +29,6 @@
     <string name="gain_applied_twice_title">修复重复应用的增益</string>
     <string name="gain_applied_twice_summary">一些设备会错误地应用两次增益，我们可以通过发送增益的平方根来绕过这个问题。</string>
 
-    <!-- 新版界面 -->
     <string name="pref_enable">启用</string>
     <string name="pref_enable_summary">启用伪 DC 调光</string>
     <string name="pref_enable_on">模块已启用</string>
@@ -46,13 +45,4 @@
     <string name="err_range">数值必须在 0% 到 100% 之间</string>
     <string name="err_number">请输入有效数字</string>
     <string name="err_remote">无法连接模块服务</string>
-
-    <!-- 热重载 -->
-    <string name="pref_hot_reload">热重载模块</string>
-    <string name="pref_hot_reload_summary">应用更新后的模块代码，无需重启</string>
-    <string name="hot_reload_running">正在重载…</string>
-    <string name="hot_reload_no_service">模块服务未连接</string>
-    <string name="hot_reload_no_target">没有正在运行的已注入进程</string>
-    <string name="hot_reload_failed">热重载请求失败</string>
-    <string name="hot_reload_up_to_date">所有目标都已是最新代码</string>
 </resources>

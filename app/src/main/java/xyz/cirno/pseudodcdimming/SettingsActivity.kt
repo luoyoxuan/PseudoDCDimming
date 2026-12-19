@@ -22,13 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
@@ -55,11 +53,10 @@ class MiuixSettingsActivity : ComponentActivity() {
 
     private var service: IBacklightOverrideService? = null
     private var remotePrefs: android.content.SharedPreferences? = null
-    private var xposedService: XposedService? = null
 
     var enabled by mutableStateOf(false)
     var minimumBrightness by mutableStateOf(0.0f)
-    /** 输入框里显示的原始文本，避免精度被格式化截断 */
+    /** 输入框里显示的文本（原始字符串，避免精度被格式化截断） */
     var minimumBrightnessText by mutableStateOf("0")
     var gainAppliedTwice by mutableStateOf(false)
 
@@ -96,7 +93,6 @@ class MiuixSettingsActivity : ComponentActivity() {
 
         XposedServiceHelper.registerListener(object : XposedServiceHelper.OnServiceListener {
             override fun onServiceBind(s: XposedService) {
-                xposedService = s
                 remotePrefs = try {
                     s.getRemotePreferences("config")
                 } catch (t: Throwable) {
@@ -194,39 +190,6 @@ class MiuixSettingsActivity : ComponentActivity() {
         }
     }
 
-    fun triggerHotReload(onResult: (String) -> Unit) {
-        val svc = xposedService
-        if (svc == null) {
-            onResult(getString(R.string.hot_reload_no_service))
-            return
-        }
-        try {
-            val targets = svc.runningTargets
-            if (targets.isNullOrEmpty()) {
-                onResult(getString(R.string.hot_reload_no_target))
-                return
-            }
-            var requested = 0
-            for (target in targets) {
-                if (target.state != io.github.libxposed.service.HookedTarget.State.STALE) continue
-                requested++
-                val name = target.processName
-                svc.hotReloadModule(target, null) { _, result ->
-                    val text = buildString {
-                        append(name)
-                        append(": ")
-                        append(result.status())
-                        result.message()?.let { append(" (").append(it).append(")") }
-                    }
-                    runOnUiThread { onResult(text) }
-                }
-            }
-            if (requested == 0) onResult(getString(R.string.hot_reload_up_to_date))
-        } catch (t: Throwable) {
-            onResult(getString(R.string.hot_reload_failed) + ": " + t)
-        }
-    }
-
     override fun onResume() {
         super.onResume()
         try {
@@ -251,7 +214,6 @@ private fun MiuixApp(isDark: Boolean, state: MiuixSettingsActivity) {
     val colors = if (isDark) darkColorScheme() else lightColorScheme()
     MiuixTheme(colors = colors) {
         val context = LocalContext.current
-        var hotReloadMessage by remember { mutableStateOf("") }
 
         Scaffold(
             topBar = {
@@ -414,32 +376,6 @@ private fun MiuixApp(isDark: Boolean, state: MiuixSettingsActivity) {
                         )
                     }
                 }
-
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        insideMargin = PaddingValues(0.dp),
-                    ) {
-                        ArrowPreference(
-                            title = context.getString(R.string.pref_hot_reload),
-                            summary = context.getString(R.string.pref_hot_reload_summary),
-                            onClick = { state.triggerHotReload { msg -> hotReloadMessage = msg } },
-                        )
-                    }
-                }
-
-                if (hotReloadMessage.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = hotReloadMessage,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
             }
         }
     }
@@ -455,7 +391,9 @@ private fun percentInputText(level: Float): String {
 }
 
 /**
- * 自适应小数位数：按 Float 精度（7 位有效数字）显示，去掉末尾多余的零，不截断。
+ * 自适应小数位数：按 Float 的精度（约 7 位有效数字）显示，
+ * 去掉末尾多余的零，不会强行截断到 5 位。
+ * 例如 7.98 -> "7.98"，7.98132 -> "7.98132"，0.5 -> "0.5"。
  */
 private fun formatAdaptive(value: Float): String {
     if (value == 0f) return "0"
