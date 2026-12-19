@@ -128,7 +128,6 @@ public class SettingsActivity extends Activity {
         final var window = getWindow();
         // FLAG_SHOW_WALLPAPER 需要窗口背景透明，壁纸才会透出
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
-        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_OPAQUE);
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
                 android.graphics.Color.TRANSPARENT));
         // Android 12+ 跨窗口模糊（设备支持时生效；XML 里没有对应公开属性）
