@@ -45,8 +45,13 @@ jobs:
         if: always()
         run: |
           if [ -f build.log ]; then
-            echo '--- BUILD LOG (tail) ---'
-            tail -n 200 build.log
+            grep -n -E "What went wrong|Caused by|error:|FAILURE" build.log | head -n 40 | while IFS= read -r line; do
+              echo "::error title=build::${line//$'\n'/ }"
+            done
+            echo '--- BUILD LOG (head 40) ---'
+            head -n 40 build.log
+            echo '--- BUILD LOG (tail 60) ---'
+            tail -n 60 build.log
           fi
 
       - name: Upload build log
