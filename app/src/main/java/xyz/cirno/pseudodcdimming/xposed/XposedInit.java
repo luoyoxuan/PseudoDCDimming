@@ -67,6 +67,7 @@ public class XposedInit extends XposedModule {
                 log(Log.INFO, TAG, "HyperOS 4 detected, but dedicated hook target not found; ignoring");
             }
         }
+        final Method target = hookTarget;
 
         // LocalDisplayDevice 构造器
         Constructor<?> localDisplayDeviceCtor = findConstructor(localDisplayDevice,
@@ -109,7 +110,7 @@ public class XposedInit extends XposedModule {
                             isInternalMap.put(chain.getThisObject(), staticInfo.isInternal);
                             if (staticInfo.isInternal) {
                                 overrideService.backlightAdapter =
-                                        new BacklightAdapterProxy(chain.getThisObject(), hookTarget);
+                                        new BacklightAdapterProxy(chain.getThisObject(), target);
                             }
                         }
                     } catch (Throwable ignored) {
@@ -118,8 +119,7 @@ public class XposedInit extends XposedModule {
                 });
 
         // setBacklight（原始 void 方法，返回值被框架忽略）
-        final Method target = hookTarget;
-        hook(hookTarget)
+        hook(target)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     final Object thisObject = chain.getThisObject();
