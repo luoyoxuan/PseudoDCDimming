@@ -131,6 +131,13 @@ public class SettingsActivity extends Activity {
         window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_OPAQUE);
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
                 android.graphics.Color.TRANSPARENT));
+        // Android 12+ 跨窗口模糊（设备支持时生效；XML 里没有对应公开属性）
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            try {
+                window.setBackgroundBlurRadius(dp(80));
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     // ---------- UI 构建（HyperOS / MIUIx 观感） ----------
