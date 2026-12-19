@@ -23,7 +23,7 @@ jobs:
       - name: Install Android SDK components
         run: |
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
-          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
 
       - name: Build
         run: |
@@ -66,7 +66,7 @@ jobs:
 
       - name: Sign release APK
         run: |
-          BUILD_TOOLS=$ANDROID_SDK_ROOT/build-tools/36.0.0
+          BUILD_TOOLS=$ANDROID_SDK_ROOT/build-tools/37.0.0
           keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 \
             -validity 10000 -alias release -storepass android -keypass android \
             -dname "CN=PseudoDCDimming, OU=Dev, O=Dev, L=CN, ST=CN, C=CN" || true
