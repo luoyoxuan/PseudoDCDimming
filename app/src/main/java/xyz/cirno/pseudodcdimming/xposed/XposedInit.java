@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedInterface.ExceptionMode;
 import io.github.libxposed.api.XposedModule;
 import xyz.cirno.pseudodcdimming.BacklightRequest;
@@ -31,14 +30,6 @@ public class XposedInit extends XposedModule {
     // 原 XposedHelpers 附加实例字段，在 API 102 下用弱引用 Map 等价实现
     private final Map<Object, Boolean> isInternalMap = Collections.synchronizedMap(new WeakHashMap<>());
 
-    // 提升为字段，热重载时新代码需要重新创建并替换
-    private volatile ClassLoader currentClassLoader;
-    private volatile BacklightOverrideService overrideService;
-    private volatile XposedInterface.HookHandle handleLocalDisplayDevice;
-    private volatile XposedInterface.HookHandle handleBacklightAdapterCtor;
-    private volatile XposedInterface.HookHandle handleSetBacklight;
-    private volatile XposedInterface.HookHandle handleOnTransact;
-
     @Override
     public void onSystemServerStarting(SystemServerStartingParam param) {
         try {
@@ -48,69 +39,23 @@ public class XposedInit extends XposedModule {
         }
     }
 
-    @Override
-    public boolean onHotReloading(HotReloadingParam param) {
-        try {
-            final var svc = overrideService;
-            if (svc != null) {
-                svc.shutdown();
-            }
-            isInternalMap.clear();
-            unhookQuietly(handleSetBacklight);
-            unhookQuietly(handleBacklightAdapterCtor);
-            unhookQuietly(handleLocalDisplayDevice);
-            unhookQuietly(handleOnTransact);
-            handleSetBacklight = null;
-            handleBacklightAdapterCtor = null;
-            handleLocalDisplayDevice = null;
-            handleOnTransact = null;
-            overrideService = null;
-            log(Log.INFO, TAG, "onHotReloading: hooks and service released");
-            return true;
-        } catch (Throwable t) {
-            log(Log.ERROR, TAG, "onHotReloading rejected due to error", t);
-            return false;
-        }
-    }
-
-    @Override
-    public void onHotReloaded(HotReloadedParam param) {
-        try {
-            param.getOldHookHandles().forEach(XposedInterface.HookHandle::unhook);
-        } catch (Throwable ignored) {
-        }
-        try {
-            init(currentClassLoader);
-        } catch (Throwable t) {
-            log(Log.ERROR, TAG, "failed to re-init hooks after hot reload", t);
-        }
-    }
-
-    private void unhookQuietly(XposedInterface.HookHandle handle) {
-        if (handle == null) return;
-        try {
-            handle.unhook();
-        } catch (Throwable ignored) {
-        }
-    }
-
     private void init(ClassLoader classLoader) throws Exception {
-        this.currentClassLoader = classLoader;
         SurfaceControlCompat.setClassLoader(classLoader);
         if (Build.VERSION.SDK_INT >= 34) {
             DisplayControlProxy.initialize(classLoader);
         }
 
         final var overrideService = new BacklightOverrideService(classLoader, getRemotePreferences("config"));
-        this.overrideService = overrideService;
 
         final var localDisplayDevice = loadClass("com.android.server.display.LocalDisplayAdapter$LocalDisplayDevice", classLoader);
         final var backlightAdapter = loadClass("com.android.server.display.LocalDisplayAdapter$BacklightAdapter", classLoader);
         final var localDisplayAdapter = loadClass("com.android.server.display.LocalDisplayAdapter", classLoader);
 
+        // 4 参数 setBacklight(float, float, float, float)
         Method backlightAdapter_setBacklight = findMethod(backlightAdapter, "setBacklight",
                 float.class, float.class, float.class, float.class);
 
+        // 样本：HyperOS 4 走 5 参数 setBacklight(float, float, float, float, boolean)
         Method hookTarget = backlightAdapter_setBacklight;
         String miuiVersion = getSystemProperty(classLoader, "ro.mi.os.version.name");
         if ("OS4.0".equals(miuiVersion)) {
@@ -125,6 +70,7 @@ public class XposedInit extends XposedModule {
         }
         final Method target = hookTarget;
 
+        // LocalDisplayDevice 构造器
         Constructor<?> localDisplayDeviceCtor = findConstructor(localDisplayDevice,
                 localDisplayAdapter,
                 IBinder.class,
@@ -133,7 +79,7 @@ public class XposedInit extends XposedModule {
                 loadClass("android.view.SurfaceControl$DynamicDisplayInfo", classLoader),
                 loadClass("android.view.SurfaceControl$DesiredDisplayModeSpecs", classLoader),
                 boolean.class);
-        handleLocalDisplayDevice = hook(localDisplayDeviceCtor)
+        hook(localDisplayDeviceCtor)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     final Object self = chain.getThisObject();
@@ -147,13 +93,14 @@ public class XposedInit extends XposedModule {
                     return result;
                 });
 
+        // BacklightAdapter 构造器
         final var surfaceControlProxy = loadClass(
                 "com.android.server.display.LocalDisplayAdapter$SurfaceControlProxy", classLoader);
         Constructor<?> backlightAdapterCtor = findConstructor(backlightAdapter,
                 IBinder.class,
                 boolean.class,
                 surfaceControlProxy);
-        handleBacklightAdapterCtor = hook(backlightAdapterCtor)
+        hook(backlightAdapterCtor)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     Object result = chain.proceed();
@@ -173,7 +120,8 @@ public class XposedInit extends XposedModule {
                     return result;
                 });
 
-        handleSetBacklight = hook(target)
+        // setBacklight（原始 void 方法，返回值被框架忽略）
+        hook(target)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     final Object thisObject = chain.getThisObject();
@@ -207,8 +155,10 @@ public class XposedInit extends XposedModule {
 
                         float lateGain = -1.0f;
                         if (overrideBacklight.backlightLevel > prevOverride.overrideRequest.backlightLevel) {
+                            // 硬件亮度升高：先设增益（变暗），再调亮度（变亮）
                             overrideService.setTransformGain(overrideState.gain);
                         } else {
+                            // 硬件亮度降低：先调亮度（变暗），后设增益（变亮），避免亮闪
                             lateGain = overrideState.gain;
                         }
 
@@ -225,12 +175,13 @@ public class XposedInit extends XposedModule {
                     }
                 });
 
+        // IDisplayManager$Stub.onTransact 处理 ServiceDiscovery
         final var binderServiceClass = loadClass(
                 "com.android.server.display.DisplayManagerService$BinderService", classLoader);
         Method onTransact = findMethod(
                 loadClass("android.hardware.display.IDisplayManager$Stub", classLoader),
                 "onTransact", int.class, Parcel.class, Parcel.class, int.class);
-        handleOnTransact = hook(onTransact)
+        hook(onTransact)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     try {
@@ -245,6 +196,7 @@ public class XposedInit extends XposedModule {
 
                         final var pmb = ServiceManager.getService("package");
                         if (pmb == null) {
+                            // PMS 尚未就绪，交给原方法
                             return chain.proceed();
                         }
                         final int uid = Binder.getCallingUid();
