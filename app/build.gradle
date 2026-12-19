@@ -1,12 +1,10 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 android {
     compileSdk 37
-    buildToolsVersion "37.0.0"
 
     defaultConfig {
         applicationId "xyz.cirno.pseudodcdimming"
@@ -15,9 +13,6 @@ android {
         versionCode 8
         versionName "1.4"
 
-    }
-    applicationVariants.all { variant ->
-        variant.resValue "string", "app_version_name", variant.versionName
     }
     buildTypes {
         release {
@@ -35,13 +30,8 @@ android {
         compose true
     }
     compileOptions {
-        //coreLibraryDesugaringEnabled true
-
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = '17'
     }
 
     namespace 'xyz.cirno.pseudodcdimming'
@@ -57,5 +47,4 @@ dependencies {
     implementation('androidx.activity:activity-compose:1.13.1')
     implementation('top.yukonga.miuix.kmp:miuix-ui:0.9.4')
     implementation('top.yukonga.miuix.kmp:miuix-preference:0.9.4')
-    // coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
 }

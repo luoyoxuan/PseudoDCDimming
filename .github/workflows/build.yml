@@ -24,12 +24,6 @@ jobs:
         run: |
           yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
           $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
-          # Android 16+ ships platforms as android-37.0; AGP 8.9 looks for platforms/android-37
-          if [ -d "$ANDROID_SDK_ROOT/platforms/android-37.0" ] && [ ! -d "$ANDROID_SDK_ROOT/platforms/android-37" ]; then
-            cp -r "$ANDROID_SDK_ROOT/platforms/android-37.0" "$ANDROID_SDK_ROOT/platforms/android-37"
-            sed -i 's/^AndroidVersion.ApiLevel=37\.0$/AndroidVersion.ApiLevel=37/' \
-              "$ANDROID_SDK_ROOT/platforms/android-37/source.properties" || true
-          fi
           ls "$ANDROID_SDK_ROOT/platforms"
 
       - name: Build
@@ -52,7 +46,6 @@ jobs:
         if: always()
         run: |
           if [ -f build.log ]; then
-            # Emit the last errors as annotations so they are readable via the API
             grep -n -E "error:|FAILURE|What went wrong|Caused by|> Task.*FAILED|Deprecated Gradle" build.log | tail -n 40 | while IFS= read -r line; do
               echo "::error title=build::${line//$'\n'/ }"
             done
