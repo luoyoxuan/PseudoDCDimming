@@ -1,5 +1,7 @@
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 android {
@@ -29,12 +31,16 @@ android {
     buildFeatures {
         aidl true
         buildConfig true
+        compose true
     }
     compileOptions {
         //coreLibraryDesugaringEnabled true
 
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
     }
 
     namespace 'xyz.cirno.pseudodcdimming'
@@ -46,5 +52,9 @@ dependencies {
     compileOnly project(path: ':hidden-api')
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")
+
+    implementation('androidx.activity:activity-compose:1.13.1')
+    implementation('top.yukonga.miuix.kmp:miuix-ui:0.9.4')
+    implementation('top.yukonga.miuix.kmp:miuix-preference:0.9.4')
     // coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.3'
 }
