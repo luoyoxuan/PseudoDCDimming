@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+import io.github.libxposed.api.XposedInterface;
 import io.github.libxposed.api.XposedInterface.ExceptionMode;
 import io.github.libxposed.api.XposedModule;
 import xyz.cirno.pseudodcdimming.BacklightRequest;
@@ -30,6 +31,14 @@ public class XposedInit extends XposedModule {
     // 原 XposedHelpers 附加实例字段，在 API 102 下用弱引用 Map 等价实现
     private final Map<Object, Boolean> isInternalMap = Collections.synchronizedMap(new WeakHashMap<>());
 
+    // 提升为字段，热重载时新代码需要重新创建并替换
+    private volatile ClassLoader currentClassLoader;
+    private volatile BacklightOverrideService overrideService;
+    private volatile XposedInterface.HookHandle handleLocalDisplayDevice;
+    private volatile XposedInterface.HookHandle handleBacklightAdapterCtor;
+    private volatile XposedInterface.HookHandle handleSetBacklight;
+    private volatile XposedInterface.HookHandle handleOnTransact;
+
     @Override
     public void onSystemServerStarting(SystemServerStartingParam param) {
         try {
@@ -39,12 +48,72 @@ public class XposedInit extends XposedModule {
         }
     }
 
+    /**
+     * 旧一代代码里执行。返回 true 表示允许热重载。
+     * 必须在这里停掉模块自己的线程/回调并清掉对系统对象的引用，
+     * 否则旧类加载器会被钉住，热重载后内存泄漏、旧钩子残留。
+     */
+    @Override
+    public boolean onHotReloading(HotReloadingParam param) {
+        try {
+            final var svc = overrideService;
+            if (svc != null) {
+                svc.shutdown();
+            }
+            // 清掉内部屏标记，避免旧实例引用被系统对象持有
+            isInternalMap.clear();
+            // 显式摘掉旧钩子，让新代码干净地重新安装
+            unhookQuietly(handleSetBacklight);
+            unhookQuietly(handleBacklightAdapterCtor);
+            unhookQuietly(handleLocalDisplayDevice);
+            unhookQuietly(handleOnTransact);
+            handleSetBacklight = null;
+            handleBacklightAdapterCtor = null;
+            handleLocalDisplayDevice = null;
+            handleOnTransact = null;
+            overrideService = null;
+            log(Log.INFO, TAG, "onHotReloading: hooks and service released");
+            return true;
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "onHotReloading rejected due to error", t);
+            return false;
+        }
+    }
+
+    /**
+     * 新一代代码里执行。旧钩子已由 onHotReloading 摘除，
+     * 这里重新安装全部钩子并重建服务（远程偏好会重新读取）。
+     */
+    @Override
+    public void onHotReloaded(HotReloadedParam param) {
+        try {
+            // 默认实现会 unhook 旧句柄；我们已在 onHotReloading 摘过，这里清一下残留
+            param.getOldHookHandles().forEach(XposedInterface.HookHandle::unhook);
+        } catch (Throwable ignored) {
+        }
+        try {
+            init(currentClassLoader);
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "failed to re-init hooks after hot reload", t);
+        }
+    }
+
+    private void unhookQuietly(XposedInterface.HookHandle handle) {
+        if (handle == null) return;
+        try {
+            handle.unhook();
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void init(ClassLoader classLoader) throws Exception {
+        this.currentClassLoader = classLoader;
         if (Build.VERSION.SDK_INT >= 34) {
             DisplayControlProxy.initialize(classLoader);
         }
 
         final var overrideService = new BacklightOverrideService(classLoader, getRemotePreferences("config"));
+        this.overrideService = overrideService;
 
         final var localDisplayDevice = loadClass("com.android.server.display.LocalDisplayAdapter$LocalDisplayDevice", classLoader);
         final var backlightAdapter = loadClass("com.android.server.display.LocalDisplayAdapter$BacklightAdapter", classLoader);
@@ -78,7 +147,7 @@ public class XposedInit extends XposedModule {
                 loadClass("android.view.SurfaceControl$DynamicDisplayInfo", classLoader),
                 loadClass("android.view.SurfaceControl$DesiredDisplayModeSpecs", classLoader),
                 boolean.class);
-        hook(localDisplayDeviceCtor)
+        handleLocalDisplayDevice = hook(localDisplayDeviceCtor)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     final Object self = chain.getThisObject();
@@ -99,7 +168,7 @@ public class XposedInit extends XposedModule {
                 IBinder.class,
                 boolean.class,
                 surfaceControlProxy);
-        hook(backlightAdapterCtor)
+        handleBacklightAdapterCtor = hook(backlightAdapterCtor)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     Object result = chain.proceed();
@@ -119,7 +188,7 @@ public class XposedInit extends XposedModule {
                 });
 
         // setBacklight（原始 void 方法，返回值被框架忽略）
-        hook(target)
+        handleSetBacklight = hook(target)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     final Object thisObject = chain.getThisObject();
@@ -179,7 +248,7 @@ public class XposedInit extends XposedModule {
         Method onTransact = findMethod(
                 loadClass("android.hardware.display.IDisplayManager$Stub", classLoader),
                 "onTransact", int.class, Parcel.class, Parcel.class, int.class);
-        hook(onTransact)
+        handleOnTransact = hook(onTransact)
                 .setExceptionMode(ExceptionMode.PROTECTIVE)
                 .intercept(chain -> {
                     try {

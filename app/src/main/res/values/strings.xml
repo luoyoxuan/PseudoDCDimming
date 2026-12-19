@@ -46,4 +46,13 @@
     <string name="err_range">Value must be between 0% and 100%</string>
     <string name="err_number">Please enter a valid number</string>
     <string name="err_remote">Failed to reach module service</string>
+
+    <!-- Hot reload -->
+    <string name="pref_hot_reload">Hot reload module</string>
+    <string name="pref_hot_reload_summary">Apply updated module code without rebooting</string>
+    <string name="hot_reload_running">Reloading…</string>
+    <string name="hot_reload_no_service">Module service not connected</string>
+    <string name="hot_reload_no_target">No hooked process is running</string>
+    <string name="hot_reload_failed">Hot reload request failed</string>
+    <string name="hot_reload_up_to_date">All targets already up to date</string>
 </resources>

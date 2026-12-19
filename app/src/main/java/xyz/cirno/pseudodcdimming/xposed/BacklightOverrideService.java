@@ -68,6 +68,26 @@ public class BacklightOverrideService {
         return pref;
     }
 
+    /**
+     * 热重载时调用：停掉回调线程池、清空监听器，释放对模块类加载器的引用，
+     * 避免旧一代代码被钉在系统进程里。
+     */
+    public void shutdown() {
+        synchronized (callbacks) {
+            callbacks.clear();
+        }
+        if (callbackExecutor != null) {
+            try {
+                callbackExecutor.shutdownNow();
+            } catch (Throwable ignored) {
+            }
+            callbackExecutor = null;
+        }
+        backlightAdapter = null;
+        displayDeviceConfig = null;
+        dtm = null;
+    }
+
     public DisplayTransformManagerProxy getTransformManager() {
         if (dtm == null) {
             try {

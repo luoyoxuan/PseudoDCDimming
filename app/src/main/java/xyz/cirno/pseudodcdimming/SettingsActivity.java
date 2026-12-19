@@ -61,6 +61,7 @@ public class SettingsActivity extends Activity {
     private TextView requestSummary;
     private TextView overrideSummary;
     private TextView gainSummary;
+    private TextView hotReloadSummary;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -189,11 +190,63 @@ public class SettingsActivity extends Activity {
         projectCard.setOnClickListener(v ->
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getString(R.string.project_url)))));
 
+        // 6. 热重载
+        LinearLayout reloadCard = card(cardLp);
+        cardTitle(reloadCard, getString(R.string.pref_hot_reload));
+        hotReloadSummary = cardSummary(reloadCard, getString(R.string.pref_hot_reload_summary));
+        reloadCard.setOnClickListener(v -> triggerHotReload());
+
         content.addView(enableCard);
         content.addView(brightnessCard);
         content.addView(gainCard);
         content.addView(statusCard);
         content.addView(projectCard);
+        content.addView(reloadCard);
+    }
+
+    /** 请求框架对正在运行的目标做热重载（API 102）。 */
+    private void triggerHotReload() {
+        final var svc = xposedService;
+        if (svc == null) {
+            toast(getString(R.string.hot_reload_no_service));
+            return;
+        }
+        try {
+            final var targets = svc.getRunningTargets();
+            if (targets == null || targets.isEmpty()) {
+                toast(getString(R.string.hot_reload_no_target));
+                return;
+            }
+            hotReloadSummary.setText(getString(R.string.hot_reload_running));
+            int requested = 0;
+            for (final var target : targets) {
+                // 只对仍运行旧代码的目标请求重载
+                if (target.getState() != io.github.libxposed.service.HookedTarget.State.STALE) {
+                    continue;
+                }
+                requested++;
+                final String name = target.getProcessName();
+                svc.hotReloadModule(target, null, (t, result) -> runOnUiThread(() -> {
+                    String text = name + ": " + result.status();
+                    if (result.message() != null) {
+                        text += " (" + result.message() + ")";
+                    }
+                    toast(text);
+                    if (hotReloadSummary != null) {
+                        hotReloadSummary.setText(text);
+                    }
+                }));
+            }
+            if (requested == 0) {
+                toast(getString(R.string.hot_reload_up_to_date));
+            }
+        } catch (Throwable t) {
+            toast(getString(R.string.hot_reload_failed) + ": " + t);
+        }
+    }
+
+    private void toast(String msg) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show();
     }
 
     private LinearLayout card(ViewGroup.LayoutParams lp) {
