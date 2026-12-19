@@ -30,7 +30,13 @@ jobs:
       - name: Show build log
         if: always()
         run: |
-          tail -n 300 build.log || true
+          if [ -f build.log ]; then
+            # Emit the last errors as annotations so they are readable via the API
+            grep -n -E "error:|FAILURE|What went wrong|Caused by|> Task.*FAILED|Deprecated Gradle" build.log | tail -n 40 | while IFS= read -r line; do
+              echo "::error title=build::${line//$'\n'/ }"
+            done
+            tail -n 120 build.log
+          fi
 
       - name: Upload build log
         if: always()
