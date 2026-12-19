@@ -32,6 +32,14 @@ jobs:
         run: |
           tail -n 300 build.log || true
 
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: warn
+
       - name: Fail if build failed
         if: env.BUILD_FAILED == '1'
         run: exit 1
